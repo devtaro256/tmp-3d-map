@@ -1,36 +1,108 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# 3D Map Viewer
 
-## Getting Started
+Next.js + CesiumJS を使用した3D地図ビューアーアプリケーション。
+国土交通省のPLATEAU 3D都市モデルを表示します。
 
-First, run the development server:
+## 技術選定
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+### フレームワーク
+
+| 技術 | バージョン | 選定理由 |
+|------|-----------|---------|
+| Next.js | 16.0.7 | App Router対応、SSR/SSG、最適化機能 |
+| React | 19.2.0 | 最新のReact機能（Suspense、Concurrent Mode等） |
+| TypeScript | 5.x | 型安全性、開発体験の向上 |
+| Tailwind CSS | 4.x | ユーティリティファーストCSS、高速なスタイリング |
+
+### 3Dマップ・地図関連
+
+| 技術 | バージョン | 選定理由 |
+|------|-----------|---------|
+| CesiumJS | 1.136.0 | 3D地球儀・地図表示のデファクトスタンダード。3D Tiles、地形、空撮写真に対応 |
+
+#### CesiumJSを選んだ理由
+
+1. **3D Tilesネイティブ対応**: PLATEAUの3D都市モデル（3D Tiles形式）を直接読み込み可能
+2. **地形表示**: Cesium Ion経由でPLATEAU-Terrainを利用可能
+3. **高い拡張性**: イメージレイヤー、3Dモデル、ポイントクラウド等を自由に追加可能
+4. **活発な開発**: Cesium社による継続的なメンテナンス
+5. **商用利用可能**: Apache 2.0ライセンス
+
+### データフロー
+
+```
+┌─────────────────────────────────────────────────────────────────┐
+│               PLATEAU配信サーバーからデータを取得                  │
+│  ├─ plateau.geospatial.jp      ... 3D Tiles（建物モデル）        │
+│  ├─ Cesium Ion (ID: 3258112)   ... Terrain（地形）              │
+│  └─ api.plateauview.mlit.go.jp ... Ortho（航空写真タイル）       │
+└─────────────────────────────────────────────────────────────────┘
+                              │
+                              ▼
+┌─────────────────────────────────────────────────────────────────┐
+│              CesiumJSで取得したデータをブラウザ描画                │
+│  ├─ Cesium3DTileset         ... 3D Tilesのパース・描画          │
+│  ├─ CesiumTerrainProvider   ... 地形メッシュ生成                │
+│  └─ UrlTemplateImageryProvider ... タイル画像レイヤー           │
+└─────────────────────────────────────────────────────────────────┘
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+### 地図データソース
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| データ | 提供元 | 用途 |
+|--------|-------|------|
+| PLATEAU 3D Tiles | 国土交通省 | 3D建物モデル（千代田区） |
+| PLATEAU-Terrain | 国土交通省（Cesium Ion経由） | 地形データ |
+| PLATEAU-Ortho | 国土交通省 | 航空写真タイル |
+| OpenStreetMap | OSM Foundation | ベースマップ（道路・地名等） |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+### アーキテクチャ
 
-## Learn More
+```
+src/
+├── app/
+│   ├── layout.tsx    # ルートレイアウト
+│   ├── page.tsx      # メインページ（CesiumViewerを動的インポート）
+│   └── globals.css   # グローバルスタイル
+├── components/
+│   └── CesiumViewer.tsx  # Cesiumビューアーコンポーネント
+public/
+└── cesium/           # Cesium静的アセット（postinstallで自動コピー）
+scripts/
+└── copy-cesium.js    # Cesiumアセットコピースクリプト
+```
 
-To learn more about Next.js, take a look at the following resources:
+### CesiumJS Next.js統合の注意点
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+1. **クライアントサイドのみ**: CesiumはSSRに対応していないため、`'use client'`ディレクティブと動的インポートを使用
+2. **静的アセット**: Cesiumの静的アセット（Workers, Assets, Widgets）を`public/cesium/`にコピーする必要がある
+3. **CESIUM_BASE_URL**: window変数でアセットパスを設定
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## セットアップ
 
-## Deploy on Vercel
+```bash
+# 依存関係インストール（postinstallでCesiumアセットも自動コピー）
+npm install
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+# 開発サーバー起動
+npm run dev
+```
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## 表示エリア
+
+現在、千代田区を中心とした範囲を表示しています。
+
+- 座標範囲: 経度 139.73° - 139.78°, 緯度 35.67° - 35.70°
+- 3D建物: 千代田区の低解像度モデル
+
+## ライセンス
+
+- CesiumJS: Apache 2.0
+- PLATEAUデータ: [PLATEAU利用規約](https://www.mlit.go.jp/plateau/site-policy/)に準拠
+- OpenStreetMap: ODbL
+
+## 参考リンク
+
+- [CesiumJS Documentation](https://cesium.com/learn/cesiumjs/ref-doc/)
+- [PLATEAU VIEW](https://www.mlit.go.jp/plateau/)
+- [PLATEAU 3D Tiles配信](https://github.com/Project-PLATEAU/plateau-streaming-tutorial)
