@@ -1,7 +1,8 @@
-import type { NextConfig } from "next";
+import type { NextConfig } from 'next'
 
 const nextConfig: NextConfig = {
-  /* config options here */
-};
+  // Turbopack用の空設定（エラー抑制）
+  turbopack: {},
+}
 
-export default nextConfig;
+export default nextConfig
